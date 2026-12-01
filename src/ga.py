@@ -326,7 +326,7 @@ def record_history(history, generation, evaluations_used, best_distance, distanc
 
 
 # 14 . Genetic Algorithm Search Loop
-def run_ga(D, population_size=100, elite_size=2, tournament_size=3, mutation_rate=0.2, evaluation_budget=20000, seed=0):
+def run_ga(D, population_size=100, elite_size=2, tournament_size=3, mutation_rate=0.3, evaluation_budget=20000, seed=0):
 
     # First (Get the number of cities)
     n = len(D)
