@@ -4,7 +4,7 @@ import random
 from src.data_utils import tour_length, is_valid_tour
 
 
-# 1. Population Initialization (DIFF PART) not connected
+# 1. POPULATION INITIALIZION (DIFF PART) not connected
 def initialize_population(n, population_size, rng):
     population = []
 
@@ -17,7 +17,7 @@ def initialize_population(n, population_size, rng):
 
 
 
-# 2. Fitness Evaluation (DIFF PART) not connected
+# 2. FITNESS EVALUATION (DIFF PART) not connected
 def evaluate_population(population, D):
     distances = []
 
@@ -29,7 +29,7 @@ def evaluate_population(population, D):
 
 
 
-# 3. Tournament Selection
+# 3. TOURNAMENT SELECTION
 def tournament_selection(population, distances, tournament_size, rng):
 
     # First step (Selecting random participants)
@@ -50,7 +50,7 @@ def tournament_selection(population, distances, tournament_size, rng):
 
 
 
-# 4. Order Crossover
+# 4. ORDER CROSSOVER
 def order_crossover(parent1, parent2, rng):
 
     # First (Get number of cities)
@@ -91,7 +91,7 @@ def order_crossover(parent1, parent2, rng):
 
 
 
-# 5. Swap Muutation
+# 5. SWAP MUTATION
 def swap_mutation(offspring, mutation_rate, rng):
 
     # First (Create copy of offspring)
@@ -139,7 +139,7 @@ def evaluate_offspring(offspring, D):
 
 
 
-# 7. Elitism
+# 7. ELITISM
 def select_elites(population, distances, elite_size):
 
     # First (create list of route indices)
@@ -172,46 +172,265 @@ def select_elites(population, distances, elite_size):
 
 
 
-# 8. POPULATION REPLACEMENT
-def create_next_generation(population, distances, D, elite_size, tournament_size, mutation_rate, rng):
+# 8. POPULATION REPLACEMENT (UPATED AFTER OFFSPRING)
+def create_next_generation(population, distances, D, elite_size, tournament_size, mutation_rate, rng, offspring_limit=None):
 
     # First (Get the current population size)
     population_size = len(population)
 
     # Second (Preserve elite individuals)
+    offspring_needed = population_size - elite_size
+
+    # Third (Determine allowed offspring)
+    if offspring_limit is None:
+        offspring_limit = offspring_needed
+
+    # Fourth (Validate offspring allowance)
+    if offspring_limit < 0 or offspring_limit > offspring_needed:
+        raise ValueError("Invalid offspring limit")
+
+    # Fifth (Preserve elite individuals)
     new_population, new_distances = select_elites(
         population, distances, elite_size
     )
 
-    # Third (Generate offspring until population full)
-    while len(new_population) < population_size:
+    # Sixth (Prepare offspring counter)
+    offspring_created = 0
 
-        # Fourth (Select the first parent)
+    # Seventh (Generate allowed offspring)
+    while offspring_created < offspring_limit:
+
+        # Select first parent
         parent1 = tournament_selection(
             population, distances, tournament_size, rng
         )
 
-        # Fifth (Select the second parent)
+        # Second parent
         parent2 = tournament_selection(
             population, distances, tournament_size, rng
         )
 
-        # Sixth (Perform order corssover)
+        # Perform crossover
         offspring = order_crossover(parent1, parent2, rng)
 
-        # Seventh (Apply mutation)
+        # Apply mutation
         offspring = swap_mutation(
             offspring, mutation_rate, rng
         )
 
-        # Eight (Evaluate the new offspring)
+        # Evaluate offspring
         offspring_distance = evaluate_offspring(offspring, D)
 
-        # Nineth (Add offspring to new application)
+        # Store offspring
         new_population.append(offspring)
 
-        # Tenth (Store offspring distance)
+        # Store offspring distance
         new_distances.append(offspring_distance)
 
+        # Update offspring counter
+        offspring_created += 1
+
     return new_population, new_distances
+
+
+
+
+# 9. BEST FOUND ROUTE TRACKING
+def update_best_route(population, distances, best_tour, best_distance):
+
+    # First (Find the shortest distance)
+    current_best_distance = min(distances)
+
+    # Second (Find the corresponding route index)
+    current_best_index = distances.index(
+        current_best_distance
+    )
+
+    # Third (Retrieve the corresponding route)
+    current_best_tour = population[current_best_index]
+
+    # Fourth (Compare the previous best)
+    if current_best_distance < best_distance:
+
+        # Fifth (Update the best record)
+        best_tour = current_best_tour.copy()
+        best_distance = current_best_distance
+
+    return best_tour, best_distance
+
+
+
+# 10. MEAN POPULATION DISTANCE
+def calculate_mean_distance(distances):
+
+    # First (Prepare for total distance)
+    total_distance = 0
+
+    # Second (Add all route distances)
+    for distance in distances:
+        total_distance += distance
+
+    # Third (Get population size)
+    population_size = len(distances)
+
+    # Fourth (Calculate mean distance)
+    mean_distance = total_distance / population_size
+
+    return mean_distance
+
+
+
+# 11. EVALUATION BUDGET CONTROL
+def calculate_offspring_limit(population_size, elite_size, evaluations_used, evaluation_budget):
+
+    # First (Calculate remaining evaluations)
+    remaining_evaluations = evaluation_budget - evaluations_used
+
+    # Second (Calculate offspring needed)
+    offspring_needed = population_size - elite_size
+
+    # Third (Check if the budget exceed or no)
+    if remaining_evaluations <= 0:
+        return 0 
+
+    # Fourth (Determine how many offspring can be created)
+    offspring_limit = min(offspring_needed, remaining_evaluations)
+
+    return offspring_limit
+
+
+
+# 13. CONVERGENCE HISTORY
+def record_history(history, generation, evaluations_used, best_distance, distances):
+
+    # First (Calculate the mean population distance)
+    mean_distance = calculate_mean_distance(distances)
+
+    # Second (Get current population size)
+    population_size = len(distances)
+
+    # Third (Prepare the generation record)
+    record = {
+        "generation": generation,
+        "evaluations": evaluations_used,
+        "best_distance": best_distance,
+        "mean_distance": mean_distance,
+        "population_size": population_size
+    }
+
+    # Fourth (Store the record in history)
+    history.append(record)
+
+    return history
+
+
+
+# 14 . Genetic Algorithm Search Loop
+def run_ga(D, population_size=100, elite_size=2, tournament_size=3, mutation_rate=0.2, evaluation_budget=20000, seed=0):
+
+    # First (Get the number of cities)
+    n = len(D)
+
+    # Second (Validate algorithm settings)
+    if n < 2:
+        raise ValueError("At least two cities are required")
+    if population_size < 2:
+        raise ValueError("Population size must be at least 2")
+    if not 1 <= elite_size < population_size:
+        raise ValueError("Invalid elite size")
+    if not 1 <= tournament_size <= population_size:
+        raise ValueError("Invalid tournament size")
+    if not 0 <= mutation_rate <= 1:
+        raise ValueError("Invalid mutation rate")
+    if evaluation_budget < population_size:
+        raise ValueError("Budget is too small for initial population")
+
+    # Third (Create seeded random generator)
+    rng = random.Random(seed)
+
+    # Fourth (Initialize the population)
+    population = initialize_population(
+        n, population_size, rng
+    )
+
+    # Fifth (Evaluate the initial population)
+    distances = evaluate_population(population, D)
+
+    # Sixth (Initialize counters)
+    evaluations_used = len(population)
+    generation = 0
+
+    # Seventh (Prepare the best found record)
+    best_tour = None
+    best_distance = float("inf")
+
+    # Eighth (Find the initial best route)
+    best_tour, best_distance = update_best_route(
+        population, distances, best_tour, best_distance
+    )
+
+    #Nineth (Prepare convergence history)
+    history = []
+
+    #Tenth (Record the initial population)
+    record_history(
+        history, generation, evaluations_used, best_distance, distances
+    )
+
+    # Elevent (Main search loop)
+    while evaluations_used < evaluation_budget:
+
+        # Calclutae the allowed number offspring
+        offspring_limit = calculate_offspring_limit(
+            population_size, elite_size, evaluations_used, evaluation_budget
+        )
+
+        # Stop if no evaluations are avaialble
+        if offspring_limit == 0:
+            break
+
+        # Create next generation
+        population, distances = create_next_generation(
+            population, distances, D, elite_size, tournament_size, mutation_rate, rng, offspring_limit
+        )
+
+        # Update objective-evaluation counter
+        evaluations_used += offspring_limit
+
+        # Update generation counter
+        generation += 1
+
+        # Update the best found route
+        best_tour, best_distance = update_best_route(
+            population, distances, best_tour, best_distance
+        )
+
+        # Record the latest search
+        record_history(
+            history, generation, evaluations_used, best_distance, distances
+        )
+
+    # Twelfth (Validate final best route)
+    if not is_valid_tour(best_tour, n):
+        raise ValueError("GA returned an invalid best route")
+
+    #Thirteenth (Prepare the final results)
+    results = {
+        "best_tour": best_tour,
+        "best_distance": best_distance,
+        "evaluations": evaluations_used,
+        "generations": generation,
+        "history":history,
+        "seed": seed,
+        "population_size": population_size,
+        "elite_size": elite_size,
+        "tournament_size": tournament_size,
+        "mutation_rate": mutation_rate,
+        "evaluation_budget": evaluation_budget
+    }
+
+    return results
+
+
+
 
