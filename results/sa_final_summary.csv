@@ -1,0 +1,2 @@
+algorithm,runs,cooling_rate,initial_temperature,evaluation_budget,best_distance,mean_distance,median_distance,standard_deviation,mean_runtime
+SA,30,0.999,100.0,20000,697.9077250913857,732.8259062298126,731.2358032055929,19.978955775155303,0.3658436399729302
