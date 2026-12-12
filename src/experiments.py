@@ -14,7 +14,8 @@ from src.data_utils import (
     is_valid_tour,
 )
 from src.baselines import nearest_neighbor_tour
-
+from src.ga import run_ga
+from src.sa import simulated_annealing
 
 # Experiment settings
 
@@ -46,14 +47,10 @@ CHECKPOINT_STEP = 100
 
 # Adapters
 def ga_adapter(D, seed, budget, params):
-    from src.ga import run_ga
-
     return run_ga(D, evaluation_budget=budget, seed=seed, **params)
 
 
 def sa_adapter(D, seed, budget, params):
-    from src.sa import simulated_annealing
-
     best_route, best_distance, history = simulated_annealing(
         D, n=len(D), max_evaluations=budget, seed=seed, **params
     )
@@ -63,7 +60,6 @@ def sa_adapter(D, seed, budget, params):
         "evaluations": history[-1]["evaluations"],
         "history": history,
     }
-
 
 ADAPTERS = {"ga": ga_adapter, "sa": sa_adapter}
 
